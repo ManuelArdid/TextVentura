@@ -15,6 +15,7 @@
 #include "command.h"
 #include "dialogue.h"
 #include "die.h"
+#include "ending.h"
 #include "link.h"
 #include "object.h"
 #include "player.h"
@@ -95,6 +96,47 @@ STATUS game_add_player(Game *game, Player *player);
 * @return OK if it succeed or ERROR in case of error 
 */
 STATUS game_add_link(Game *game, Link *link);
+
+/**
+* @brief Add an ending to the game
+*
+* game_add_ending It adds an ending to the list of endings of the game
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param game the game where the ending is added
+* @param ending the ending to add
+* @return OK if it succeeds or ERROR if it fails
+*/
+STATUS game_add_ending(Game *game, Ending *ending);
+
+/**
+* @brief Get an ending by its position
+*
+* game_get_ending_at It returns the ending stored in that position, used to go through all of them
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param game the game
+* @param pos position in the list of endings
+* @return the ending or NULL if there is none in that position
+*/
+Ending *game_get_ending_at(Game *game, int pos);
+
+/**
+* @brief Get the ending the player has reached
+*
+* game_get_reached_ending It returns the first ending whose condition is met
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param game the game
+* @return the reached ending or NULL if no ending has been reached
+*/
+Ending *game_get_reached_ending(Game *game);
 
 /**
 * @brief Assigne a location to the player in the game
@@ -222,13 +264,13 @@ STATUS game_destroy(Game *game);
 /**
 * @brief Game over
 *
-* game_is_over Finished the game
+* game_is_over Checks if the player has reached any of the endings of the data file
 * 
 * @date 22-02-2021
 * @author: Manuel Ardid
 *
 * @param game the game to be finished
-* @return FALSE if it ended
+* @return TRUE if an ending was reached or FALSE if not
 */
 BOOL game_is_over(Game *game);
 
@@ -311,6 +353,33 @@ STATUS game_set_description(Game *game, char *desc);
 * @return the object's or space's description or NULL in case of failure
 */
 const char *game_get_description(Game *game);
+
+/**
+* @brief It sets the title of the game
+*
+* game_set_title It saves the title shown in the banner, read from the data file
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param game the game
+* @param title the title
+* @return OK if it succeeds or ERROR if it fails
+*/
+STATUS game_set_title(Game *game, const char *title);
+
+/**
+* @brief It returns the title of the game
+*
+* game_get_title It returns the title shown in the banner
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param game the game
+* @return the title (empty if the data file has none) or NULL if it fails
+*/
+const char *game_get_title(Game *game);
 
 /**
 * @brief It sets the option that the player has entered

@@ -16,6 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "language.h"
+
 /**
    Private functions
 */
@@ -78,6 +80,92 @@ STATUS game_management_load_player(Game *game, char *filename);
  * @return status if it succeed or ERROR if it failed
 */
 STATUS game_management_load_links(Game *game, char *filename);
+
+/**
+ * @brief Loads the endings into the game
+ *
+ * game_management_load_endings It creates the endings by reading the "#e:" lines of a file
+ *
+ * @date 22-12-2026
+ * @author: Manuel Ardid
+ *
+ * @param game where the endings are going to be saved
+ * @param filename where it gets the endings information
+ * @return OK if it succeeds or ERROR if it fails
+*/
+STATUS game_management_load_endings(Game *game, char *filename);
+
+/**
+ * @brief Loads the title of the game
+ *
+ * game_management_load_title It reads the first "#t:" line of a file
+ *
+ * @date 22-12-2026
+ * @author: Manuel Ardid
+ *
+ * @param game where the title is going to be saved
+ * @param filename where it gets the title
+ * @return OK if it succeeds or ERROR if it fails
+*/
+STATUS game_management_load_title(Game *game, char *filename);
+
+/**
+ * @brief Saves the title of the game to a file
+ *
+ * @date 22-12-2026
+ * @author: Manuel Ardid
+ *
+ * @param game where it gets the title
+ * @param filename where it is going to be saved
+ * @return OK if it succeeds or ERROR if it fails
+*/
+STATUS game_management_save_title(Game *game, char *filename);
+
+/**
+ * @brief Saves the endings to a file
+ *
+ * game_management_save_endings It writes one "#e:" line per ending
+ *
+ * @date 22-12-2026
+ * @author: Manuel Ardid
+ *
+ * @param game where it gets the information
+ * @param filename where it is going to be saved
+ * @return OK if it succeeds or ERROR if it fails
+*/
+STATUS game_management_save_endings(Game *game, char *filename);
+
+/**
+ * @brief Turns every \n written in the data file (a backslash and an n) into a line break
+ *
+ * @date 22-12-2026
+ * @author: Manuel Ardid
+ *
+ * @param text the text to change
+*/
+void game_management_unescape(char *text);
+
+/**
+ * @brief Writes a text to a file turning every line break into \n (a backslash and an n)
+ *
+ * @date 22-12-2026
+ * @author: Manuel Ardid
+ *
+ * @param file where the text is written
+ * @param text the text to write
+*/
+void game_management_write_escaped(FILE *file, const char *text);
+
+/**
+ * @brief Checks if a field of the data file is empty
+ *
+ * @date 22-12-2026
+ * @author: Manuel Ardid
+ *
+ * @param text the field, NULL included
+ * @return TRUE if it is NULL or only has spaces or line breaks
+*/
+BOOL game_management_is_blank(const char *text);
 
 /**
  * @brief Loads the rest of the information from the save point
@@ -168,6 +256,13 @@ STATUS game_management_save_rest_info(Game *game, char *filename);
 */
 
 STATUS game_management_load(Game *game, char *filename) {
+  /* The language goes first so every text and command uses it */
+  if (language_load(filename) == ERROR)
+    return ERROR;
+
+  if (game_management_load_title(game, filename) == ERROR)
+    return ERROR;
+
   if (game_management_load_spaces(game, filename) == ERROR)
     return ERROR;
 
@@ -180,6 +275,9 @@ STATUS game_management_load(Game *game, char *filename) {
   if (game_management_load_links(game, filename) == ERROR)
     return ERROR;
 
+  if (game_management_load_endings(game, filename) == ERROR)
+    return ERROR;
+
   if (game_management_load_rest_info(game, filename) == ERROR)
     return ERROR;
 
@@ -187,6 +285,12 @@ STATUS game_management_load(Game *game, char *filename) {
 }
 
 STATUS game_management_save(Game *game, char *filename) {
+  if (language_save(filename) == ERROR)
+    return ERROR;
+
+  if (game_management_save_title(game, filename) == ERROR)
+    return ERROR;
+
   if (game_management_save_spaces(game, filename) == ERROR)
     return ERROR;
 
@@ -197,6 +301,9 @@ STATUS game_management_save(Game *game, char *filename) {
     return ERROR;
 
   if (game_management_save_links(game, filename) == ERROR)
+    return ERROR;
+
+  if (game_management_save_endings(game, filename) == ERROR)
     return ERROR;
 
   if (game_management_save_rest_info(game, filename) == ERROR)
@@ -788,6 +895,240 @@ STATUS game_management_save_rest_info(Game *game, char *filename) {
   }
 
   fprintf(file, "\n");
+
+  if (ferror(file)) {
+    status = ERROR;
+  }
+
+  fclose(file);
+
+  return status;
+}
+
+STATUS game_management_load_endings(Game *game, char *filename) {
+  FILE *file = NULL;
+  char line[WORD_SIZE] = "";
+  char *toks = NULL;
+  Id id = NO_ID, space = NO_ID, object = NO_ID;
+  Ending *ending = NULL;
+  STATUS status = OK;
+
+  if (!filename || !game) {
+    return ERROR;
+  }
+
+  file = fopen(filename, "r");
+  if (file == NULL) {
+    return ERROR;
+  }
+
+  while (fgets(line, WORD_SIZE, file)) {
+    if (strncmp("#e:", line, 3) == 0) {
+      /* Files saved on Windows end their lines with "\r\n" */
+      line[strcspn(line, "\r\n")] = '\0';
+
+      toks = strtok(line + 3, "|");
+      id = game_management_is_blank(toks) ? NO_ID : atol(toks);
+      toks = strtok(NULL, "|");
+      space = game_management_is_blank(toks) ? NO_ID : atol(toks);
+      toks = strtok(NULL, "|");
+      object = game_management_is_blank(toks) ? NO_ID : atol(toks);
+
+      ending = ending_create(id);
+      if (ending == NULL) {
+        continue;
+      }
+
+      ending_set_space(ending, space);
+      ending_set_object(ending, object);
+
+      /* Text, question, accept text and refuse text: the last three are optional */
+      toks = strtok(NULL, "|");
+      if (!game_management_is_blank(toks)) {
+        game_management_unescape(toks);
+        ending_set_text(ending, toks);
+      }
+
+      toks = strtok(NULL, "|");
+      if (!game_management_is_blank(toks)) {
+        game_management_unescape(toks);
+        ending_set_question(ending, toks);
+      }
+
+      toks = strtok(NULL, "|");
+      if (!game_management_is_blank(toks)) {
+        game_management_unescape(toks);
+        ending_set_accept_text(ending, toks);
+      }
+
+      toks = strtok(NULL, "|");
+      if (!game_management_is_blank(toks)) {
+        game_management_unescape(toks);
+        ending_set_refuse_text(ending, toks);
+      }
+
+#ifdef DEBUG
+      ending_print(ending);
+#endif
+      if (game_add_ending(game, ending) == ERROR) {
+        ending_destroy(ending);
+      }
+    }
+  }
+
+  if (ferror(file)) {
+    status = ERROR;
+  }
+
+  fclose(file);
+
+  return status;
+}
+
+STATUS game_management_save_endings(Game *game, char *filename) {
+  FILE *file = NULL;
+  Ending *e = NULL;
+  int i;
+  STATUS status = OK;
+
+  if (!game || !filename)
+    return ERROR;
+
+  file = fopen(filename, "a");
+  if (!file)
+    return ERROR;
+
+  for (i = 0; i < MAX_ENDINGS; i++) {
+    e = game_get_ending_at(game, i);
+    if (e == NULL) {
+      break;
+    }
+
+    fprintf(file, "#e:%ld|%ld|%ld|", ending_get_id(e), ending_get_space(e), ending_get_object(e));
+    game_management_write_escaped(file, ending_get_text(e));
+    fprintf(file, "|");
+
+    if (ending_has_question(e) == TRUE) {
+      game_management_write_escaped(file, ending_get_question(e));
+      fprintf(file, "|");
+      game_management_write_escaped(file, ending_get_accept_text(e));
+      fprintf(file, "|");
+      game_management_write_escaped(file, ending_get_refuse_text(e));
+      fprintf(file, "|");
+    }
+
+    fprintf(file, "\n");
+  }
+
+  fprintf(file, "\n");
+
+  if (ferror(file)) {
+    status = ERROR;
+  }
+
+  fclose(file);
+
+  return status;
+}
+
+void game_management_unescape(char *text) {
+  char *read = text, *write = text;
+
+  if (!text) {
+    return;
+  }
+
+  while (*read != '\0') {
+    if (read[0] == '\\' && read[1] == 'n') {
+      *write = '\n';
+      read += 2;
+    } else {
+      *write = *read;
+      read++;
+    }
+    write++;
+  }
+
+  *write = '\0';
+}
+
+void game_management_write_escaped(FILE *file, const char *text) {
+  if (!file || !text) {
+    return;
+  }
+
+  for (; *text != '\0'; text++) {
+    if (*text == '\n') {
+      fprintf(file, "\\n");
+    } else {
+      fputc(*text, file);
+    }
+  }
+}
+
+BOOL game_management_is_blank(const char *text) {
+  if (!text) {
+    return TRUE;
+  }
+
+  for (; *text != '\0'; text++) {
+    if (*text != ' ' && *text != '\t' && *text != '\r' && *text != '\n') {
+      return FALSE;
+    }
+  }
+
+  return TRUE;
+}
+
+STATUS game_management_load_title(Game *game, char *filename) {
+  FILE *file = NULL;
+  char line[WORD_SIZE] = "";
+  STATUS status = OK;
+  BOOL found = FALSE;
+
+  if (!filename || !game) {
+    return ERROR;
+  }
+
+  file = fopen(filename, "r");
+  if (file == NULL) {
+    return ERROR;
+  }
+
+  /* Without a title line the game keeps an empty title and the graphic engine shows the default one */
+  while (found == FALSE && fgets(line, WORD_SIZE, file)) {
+    if (strncmp("#t:", line, 3) == 0) {
+      line[strcspn(line, "\r\n|")] = '\0';
+      game_set_title(game, line + 3);
+      found = TRUE;
+    }
+  }
+
+  if (ferror(file)) {
+    status = ERROR;
+  }
+
+  fclose(file);
+
+  return status;
+}
+
+STATUS game_management_save_title(Game *game, char *filename) {
+  FILE *file = NULL;
+  STATUS status = OK;
+
+  if (!game || !filename)
+    return ERROR;
+
+  /* Nothing to write if the data file had no title */
+  if (game_get_title(game)[0] == '\0')
+    return OK;
+
+  file = fopen(filename, "a");
+  if (!file)
+    return ERROR;
+
+  fprintf(file, "#t:%s\n\n", game_get_title(game));
 
   if (ferror(file)) {
     status = ERROR;

@@ -16,6 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "language.h"
+
 /** 
  * @brief The Game structure
  * 
@@ -56,125 +58,111 @@ STATUS dialogue_destroy(Dialogue *dialogue) {
 }
 
 const char *dialogue_get_message(Dialogue *dialogue, T_Command cmd, STATUS st, Space *space, const char *option) {
+  T_Text direction = N_TEXTS;
+
   if (!dialogue || !space || !option) {
     return NULL;
   }
 
   if (cmd == dialogue->previous_cmd && dialogue->previous_cmd_st == ERROR && !strcmp(dialogue->option, option)) {
-    strcpy(dialogue->message, "Ha hecho esta accion antes sin exito.");
+    strcpy(dialogue->message, language_text(TXT_REPEATED_ERROR));
     dialogue->previous_cmd_st = ERROR;
   } else if (cmd == dialogue->previous_cmd && dialogue->previous_cmd_st == OK && cmd != MOVE && cmd != ROLL && !strcmp(dialogue->option, option)) {
-    strcpy(dialogue->message, "Ha hecho esta accion antes con exito.");
+    strcpy(dialogue->message, language_text(TXT_REPEATED_OK));
     dialogue->previous_cmd_st = OK;
   } else {
     switch (cmd) {
       case UNKNOWN:
-        strcpy(dialogue->message, "Esta no es una accion valida. Pruebe otra vez.");
+        strcpy(dialogue->message, language_text(TXT_INVALID_ACTION));
         break;
       case MOVE:
-        if (strcmp(option, "norte") == 0 || strcmp(option, "n") == 0) {
+        if (language_word_matches(WORD_NORTH, option) == TRUE) {
+          direction = TXT_DIR_NORTH;
+        } else if (language_word_matches(WORD_SOUTH, option) == TRUE) {
+          direction = TXT_DIR_SOUTH;
+        } else if (language_word_matches(WORD_WEST, option) == TRUE) {
+          direction = TXT_DIR_WEST;
+        } else if (language_word_matches(WORD_EAST, option) == TRUE) {
+          direction = TXT_DIR_EAST;
+        } else if (language_word_matches(WORD_UP, option) == TRUE) {
+          direction = TXT_DIR_UP;
+        } else if (language_word_matches(WORD_DOWN, option) == TRUE) {
+          direction = TXT_DIR_DOWN;
+        }
+
+        if (direction != N_TEXTS) {
           if (st == OK) {
-            sprintf(dialogue->message, "Se ha movido hacia el norte. Ahora esta en %s.", space_get_description(space));
+            sprintf(dialogue->message, language_text(TXT_MOVED), language_text(direction), space_get_description(space));
           } else {
-            strcpy(dialogue->message, "No se puede mover hacia el norte. Pruebe otra accion.");
-          }
-        } else if (strcmp(option, "sur") == 0 || strcmp(option, "s") == 0) {
-          if (st == OK) {
-            sprintf(dialogue->message, "Se ha movido hacia el sur. Ahora esta en %s.", space_get_description(space));
-          } else {
-            strcpy(dialogue->message, "No se puede mover hacia el sur. Pruebe otra accion.");
-          }
-        } else if (strcmp(option, "oeste") == 0 || strcmp(option, "o") == 0) {
-          if (st == OK) {
-            sprintf(dialogue->message, "Se ha movido hacia el oeste. Ahora esta en %s.", space_get_description(space));
-          } else {
-            strcpy(dialogue->message, "No se puede mover hacia el oeste. Pruebe otra accion.");
-          }
-        } else if (strcmp(option, "este") == 0 || strcmp(option, "e") == 0) {
-          if (st == OK) {
-            sprintf(dialogue->message, "Se ha movido hacia el este. Ahora esta en %s.", space_get_description(space));
-          } else {
-            strcpy(dialogue->message, "No se puede mover hacia el este. Pruebe otra accion.");
-          }
-        } else if (strcmp(option, "arriba") == 0 || strcmp(option, "ar") == 0) {
-          if (st == OK) {
-            sprintf(dialogue->message, "Se ha movido hacia arriba. Ahora esta en %s.", space_get_description(space));
-          } else {
-            strcpy(dialogue->message, "No se puede mover hacia arriba. Pruebe otra accion.");
-          }
-        } else if (strcmp(option, "abajo") == 0 || strcmp(option, "ab") == 0) {
-          if (st == OK) {
-            sprintf(dialogue->message, "Se ha movido hacia abajo. Ahora esta en %s.", space_get_description(space));
-          } else {
-            strcpy(dialogue->message, "No se puede mover hacia abajo. Pruebe otra accion.");
+            sprintf(dialogue->message, language_text(TXT_CANNOT_MOVE), language_text(direction));
           }
         }
         break;
       case TAKE:
         if (st == OK) {
-          sprintf(dialogue->message, "Ha cogido el objeto %s.", option);
+          sprintf(dialogue->message, language_text(TXT_TAKEN), option);
         } else {
-          strcpy(dialogue->message, "No ha podido coger el objeto.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_TAKE));
         }
         break;
       case DROP:
         if (st == OK) {
-          sprintf(dialogue->message, "Ha dejado el objeto %s.", option);
+          sprintf(dialogue->message, language_text(TXT_DROPPED), option);
         } else {
-          strcpy(dialogue->message, "No ha podido dejar el objeto.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_DROP));
         }
         break;
       case ROLL:
         if (st == OK) {
-          strcpy(dialogue->message, "Se ha lanzado el dado.");
+          strcpy(dialogue->message, language_text(TXT_ROLLED));
         } else {
-          strcpy(dialogue->message, "No ha se ha podido lanzar el dado.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_ROLL));
         }
         break;
       case INSPECT:
         if (st == OK) {
-          if (strcmp(option, "espacio") == 0 || strcmp(option, "e") == 0) {
-            sprintf(dialogue->message, "Has inspeccionado la estancia.");
+          if (language_word_matches(WORD_SPACE, option) == TRUE) {
+            strcpy(dialogue->message, language_text(TXT_INSPECTED_SPACE));
           } else {
-            sprintf(dialogue->message, "Has inspeccionado %s.", option);
+            sprintf(dialogue->message, language_text(TXT_INSPECTED), option);
           }
         } else {
-          strcpy(dialogue->message, "No ha se ha podido inspeccionar.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_INSPECT));
         }
         break;
       case TURNON:
         if (st == OK) {
-          strcpy(dialogue->message, "Ahora el objeto esta encendido.");
+          strcpy(dialogue->message, language_text(TXT_TURNED_ON));
         } else {
-          strcpy(dialogue->message, "No se ha podido iluminar.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_TURN_ON));
         }
         break;
       case TURNOFF:
         if (st == OK) {
-          strcpy(dialogue->message, "Ahora el objeto esta apagado.");
+          strcpy(dialogue->message, language_text(TXT_TURNED_OFF));
         } else {
-          strcpy(dialogue->message, "No se ha podido apagar.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_TURN_OFF));
         }
         break;
       case OPEN:
         if (st == OK) {
-          sprintf(dialogue->message, "Ha abierto %s.", option);
+          sprintf(dialogue->message, language_text(TXT_OPENED), option);
         } else {
-          sprintf(dialogue->message, "No se ha podido abrir %s.", option);
+          sprintf(dialogue->message, language_text(TXT_CANNOT_OPEN), option);
         }
         break;
       case SAVE:
         if (st == OK) {
-          strcpy(dialogue->message, "Sa ha guardado la partida correctamente.");
+          strcpy(dialogue->message, language_text(TXT_SAVED));
         } else {
-          strcpy(dialogue->message, "No se ha podido guardar la partida.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_SAVE));
         }
         break;
       case LOAD:
         if (st == OK) {
-          strcpy(dialogue->message, "Sa ha cargado la partida correctamente.");
+          strcpy(dialogue->message, language_text(TXT_LOADED));
         } else {
-          strcpy(dialogue->message, "No se ha podido cargar la partida.");
+          strcpy(dialogue->message, language_text(TXT_CANNOT_LOAD));
         }
         break;
       default:

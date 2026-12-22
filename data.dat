@@ -1,3 +1,6 @@
+#lang:ESP
+#t:LA MANSION DEL DUQUE DE HERTHAL
+
 #s:1|Entrada|-1|-1|1|-1|-1|-1|1|1|Entrada de la mansion|La escalofriante puerta de la mansion te recibe abierta de par en par.| _____ |[  I  ]|[ .I. ]|
 #s:2|Recibidor|1|5|2|6|-1|-1|1|1|Recibidor de la mansion|Parece que los unicos que quedan para recibirte son un monton de esqueletos sin vida, tienen las manos cortadas. La puerta de delante esta tapada con unos tablones de madera que parecen poder cortarse.|  ___  | (O O) |  \m/  |
 #s:3|Pasillo|2|8|3|9|-1|-1|1|1|Pasillo hacia el salon|Cuando has llegado, la imponente puerta del salon estaba cerrada con llave, los pasillos estan pobremente bloqueados con un monton de muebles, se puede pasar perfectamente. Parece que alguien intento atrincherarse aqui.|       |       |       |
@@ -72,6 +75,8 @@
 #l:21|estatua_de_piedra|22|21|1|
 #l:22|puerta_de_barrotes|20|23|0|
 #l:23|puerta|24|21|0|
+
+#e:1|-1|99|Has llegado al final, tienes en tus manos el cofre que yace en medio de la sala del tesoro del Duque.\nPuedes oir como palpita y como al cogerlo te quema la piel.\nTodo el mal del castillo proviene de aquí.|¿Lo abres?|Durante un segundo llegas a ver lo que hay en su interior, pero de poco te sirve.\nTodo ha pasado demasiado rapido.\nUn nuevo esqueleto sin manos adorna la recepción.|Has decidido que no vale la pena, tiras el cofre al suelo y abandonas el lugar.\nDesde el exterior, prendes fuego a esa horrible mansion.\nVivirás un día más.|
 
 
 

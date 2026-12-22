@@ -67,4 +67,18 @@ typedef enum enum_Command {
 */
 T_Command command_get_user_input();
 
+/**
+* @brief Get the name of a command
+*
+* command_get_name It gets the name of a command in the current language
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param cmd the command
+* @param type CMDS for the short name or CMDL for the long one
+* @return the name of the command or an empty string if it does not exist
+*/
+const char *command_get_name(T_Command cmd, T_CmdType type);
+
 #endif

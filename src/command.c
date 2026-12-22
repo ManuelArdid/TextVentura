@@ -15,11 +15,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
-/** 
- * @brief List of the commands
- */
-char *cmd_to_str[N_CMD][N_CMDT] = {{"", "Sin comando"}, {"", "Comando desconocido"}, {"sl", "salir"}, {"m", "mover"}, {"c", "coger"}, {"s", "soltar"}, {"rl", "Roll"}, {"i", "inspeccionar"}, {"e", "encender"}, {"a", "apagar"}, {"abr", "abrir"}, {"gr", "guardar"}, {"cr", "cargar"}};
+#include "language.h"
+
+/* The names of the commands live in the language packs (src/language_*.c) */
 
 /**
   Public funtions implementation
@@ -34,7 +34,7 @@ T_Command command_get_user_input() {
     cmd = UNKNOWN;
 
     while (cmd == UNKNOWN && i < N_CMD) {
-      if (!strcasecmp(input, cmd_to_str[i][CMDS]) || !strcasecmp(input, cmd_to_str[i][CMDL])) {
+      if (!strcasecmp(input, language_command(i + NO_CMD, CMDS)) || !strcasecmp(input, language_command(i + NO_CMD, CMDL))) {
         cmd = i + NO_CMD;
       } else {
         i++;
@@ -43,4 +43,8 @@ T_Command command_get_user_input() {
   }
 
   return cmd;
+}
+
+const char *command_get_name(T_Command cmd, T_CmdType type) {
+  return language_command(cmd, type);
 }

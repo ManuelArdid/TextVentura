@@ -10,6 +10,7 @@
  * @copyright GNU Public License
  */
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,7 @@
 #include "game.h"
 #include "game_management.h"
 #include "graphic_engine.h"
+#include "language.h"
 
 /** Defines the constant variables */
 #define MAX_CHAR 64
@@ -88,18 +90,30 @@ void game_loop_cleanup(Game *game, Graphic_engine *gengine);
 void game_loop_print_log(Game *game, FILE *log);
 
 /**
- * @brief Game loop end
- * 
- * game_loop_end This function ask the user whether to open the door
- *
- * @date 07/05/2021
- * @author: Manuel Ardid
- * 
- * @param game game to destroy
- * @param gengine graphic engine to destroy
- *
+* @brief Prints the ending the player has reached
+*
+* game_loop_print_ending It shows the ending text and, if the ending has one, asks the final question
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param ending the reached ending
 */
-STATUS game_loop_end(Game *game, Graphic_engine *gengine);
+void game_loop_print_ending(Ending *ending);
+
+/**
+* @brief Checks an answer to the final question
+*
+* game_loop_is_key It compares the answer with the yes or no letter of the current language
+*
+* @date 22-12-2026
+* @author: Manuel Ardid
+*
+* @param answer the letter typed by the player
+* @param key TXT_YES_KEY or TXT_NO_KEY
+* @return TRUE if the answer is that key or FALSE if not
+*/
+BOOL game_loop_is_key(char answer, T_Text key);
 
 /**
    Main of the program
@@ -190,29 +204,10 @@ void game_loop_run(Game *game, Graphic_engine *gengine, FILE *log) {
 }
 
 void game_loop_cleanup(Game *game, Graphic_engine *gengine) {
-  char respuesta = '0';
-
   graphic_engine_destroy(gengine);
 
   if (game_is_over(game) == TRUE) {
-    printf("\nHas llegado al final, tienes en tus manos el cofre que yace en medio de la sala del tesoro del Duque.\nPuedes oir como palpita y como al cogerlo te quema la piel.\nTodo el mal del castillo proviene de aquí.");
-    printf("\n¿Lo abres? S/N\n");
-    scanf(" %c", &respuesta);
-
-    while (respuesta != 'S' && respuesta != 'N' && respuesta != 's' && respuesta != 'n') {
-      printf("Escribe S para aceptar y N para negarte\n");
-      scanf(" %c", &respuesta);
-    }
-
-    if (respuesta == 'S' || respuesta == 's') {
-      printf("Durante un segundo llegas a ver lo que hay en su interior, pero de poco te sirve.\nTodo ha pasado demasiado rapido.\nUn nuevo esqueleto sin manos adorna la recepción.\n");
-      printf("\n--FIN--\n");
-    }
-
-    if (respuesta == 'N' || respuesta == 'n') {
-      printf("Has decidido que no vale la pena, tiras el cofre al suelo y abandonas el lugar.\nDesde el exterior, prendes fuego a esa horrible mansion.\nVivirás un día más.\n");
-      printf("\n--FIN--\n");
-    }
+    game_loop_print_ending(game_get_reached_ending(game));
   }
 
   game_destroy(game);
@@ -220,7 +215,6 @@ void game_loop_cleanup(Game *game, Graphic_engine *gengine) {
 
 void game_loop_print_log(Game *game, FILE *log) {
   char last_cmd_st[MAX_CHAR];
-  extern char *cmd_to_str[N_CMD][N_CMDT];
   T_Command last_cmd = UNKNOWN;
 
   last_cmd = game_get_last_command(game);
@@ -237,37 +231,44 @@ void game_loop_print_log(Game *game, FILE *log) {
     } else {
       fprintf(log, " %s %s\n", cmd_to_str[last_cmd - NO_CMD][CMDL], game_get_option(game));
     }*/
-    fprintf(log, " %s: %s\n", cmd_to_str[last_cmd - NO_CMD][CMDL], last_cmd_st);
+    fprintf(log, " %s: %s\n", command_get_name(last_cmd, CMDL), last_cmd_st);
   }
 
   return;
 }
 
-STATUS game_loop_end(Game *game, Graphic_engine *gengine) {
+void game_loop_print_ending(Ending *ending) {
   char respuesta = '0';
-  if (game)
-    return ERROR;
 
-  printf("\nHas llegado al final, tienes en tus manos el cofre que yace en medio de la sala del tesoro del Duque.\nPuedes oir como palpita y como cogerlo te quema la piel.\nTodo el mal del castillo proviene de aquí.");
-  printf("\n¿Lo abres? S/N\n");
-  scanf("%c", &respuesta);
-
-  while (respuesta != 'S' && respuesta != 'N') {
-    printf("Escribe S para aceptar y N para negarte\n");
-    scanf("%c", &respuesta);
+  if (!ending) {
+    return;
   }
 
-  if (respuesta == 'S') {
-    printf("Durante un segundo llegas a ver lo que hay en su interior, pero de poco te sirve.\nTodo ha pasado demasiado rapido.\nUn nuevo esqueleto sin manos adorna la recepción.");
-    game_loop_cleanup(game, gengine);
-    return OK;
+  printf("\n%s", ending_get_text(ending));
+
+  if (ending_has_question(ending) == FALSE) {
+    printf("\n%s", language_text(TXT_END));
+    return;
   }
 
-  if (respuesta == 'N') {
-    printf("Has decidido que no vale la pena, tiras el cofre al suelo y abandonas el lugar.\nDesde el exterior prendes fuego a esa horrible mansion.\nVivirás un día más.");
-    game_loop_cleanup(game, gengine);
-    return OK;
+  printf("\n%s %s/%s\n", ending_get_question(ending), language_text(TXT_YES_KEY), language_text(TXT_NO_KEY));
+
+  /* Stop asking if the input ends, so the game never loops forever */
+  while (scanf(" %c", &respuesta) == 1 && game_loop_is_key(respuesta, TXT_YES_KEY) == FALSE && game_loop_is_key(respuesta, TXT_NO_KEY) == FALSE) {
+    printf("%s", language_text(TXT_END_ANSWER_HELP));
   }
 
-  return ERROR;
+  if (game_loop_is_key(respuesta, TXT_YES_KEY) == TRUE) {
+    printf("%s\n", ending_get_accept_text(ending));
+    printf("%s", language_text(TXT_END));
+  }
+
+  if (game_loop_is_key(respuesta, TXT_NO_KEY) == TRUE) {
+    printf("%s\n", ending_get_refuse_text(ending));
+    printf("%s", language_text(TXT_END));
+  }
+}
+
+BOOL game_loop_is_key(char answer, T_Text key) {
+  return toupper((unsigned char)answer) == toupper((unsigned char)language_text(key)[0]) ? TRUE : FALSE;
 }

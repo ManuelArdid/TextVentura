@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "game_management.h"
+#include "language.h"
 
 /** Defines the constant variables */
 #define DIE_ID1 1
@@ -38,6 +39,7 @@ typedef void (*callback_fn)(Game *game);
  */
 struct _Game {
   Link *links[MAX_LINKS];          /*!< Define the maximum links we can have in the game */
+  Ending *endings[MAX_ENDINGS];    /*!< Endings of the game, read from the data file */
   Player *player;                  /*!< Pointer to the player */
   Object *objects[MAX_OBJECTS];    /*!< Array of pointers to the object  */
   Space *spaces[MAX_SPACES + 1];   /*!< Define the maximum spaces we can have in the game */
@@ -47,6 +49,7 @@ struct _Game {
   STATUS last_cmd_st;              /*!< Status of the last command */
   char option[WORD_SIZE + 1];      /*!< The object to be taken or dropped or the move argument */
   char description[WORD_SIZE + 1]; /*!< Space or object description */
+  char title[WORD_SIZE + 1];       /*!< Title of the game, read from the data file */
 };
 
 /**
@@ -308,6 +311,10 @@ Game *game_create() {
     new_game->links[i] = NULL;
   }
 
+  for (i = 0; i < MAX_ENDINGS; i++) {
+    new_game->endings[i] = NULL;
+  }
+
   new_game->die = die_create(DIE_ID1, MAX_DIE, MIN_DIE);
   new_game->dialogue = dialogue_create();
   new_game->player = NULL;
@@ -316,6 +323,7 @@ Game *game_create() {
 
   new_game->option[0] = '\0';
   new_game->description[0] = '\0';
+  new_game->title[0] = '\0';
 
   return new_game;
 }
@@ -338,11 +346,17 @@ STATUS game_destroy(Game *game) {
     game->links[i] = NULL;
   }
 
+  for (i = 0; (i < MAX_ENDINGS) && (game->endings[i] != NULL); i++) {
+    ending_destroy(game->endings[i]);
+    game->endings[i] = NULL;
+  }
+
   player_destroy(game->player);
   game->player = NULL;
 
   game->option[0] = '\0';
   game->description[0] = '\0';
+  game->title[0] = '\0';
 
   if (game->last_cmd != LOAD) {
     die_destroy(game->die);
@@ -424,6 +438,65 @@ STATUS game_add_link(Game *game, Link *link) {
   game->links[i] = link;
 
   return OK;
+}
+
+STATUS game_add_ending(Game *game, Ending *ending) {
+  int i = 0;
+
+  if (ending == NULL || game == NULL) {
+    return ERROR;
+  }
+
+  while ((i < MAX_ENDINGS) && (game->endings[i] != NULL)) {
+    i++;
+  }
+
+  if (i >= MAX_ENDINGS) {
+    return ERROR;
+  }
+
+  game->endings[i] = ending;
+
+  return OK;
+}
+
+Ending *game_get_ending_at(Game *game, int pos) {
+  if (!game || pos < 0 || pos >= MAX_ENDINGS) {
+    return NULL;
+  }
+
+  return game->endings[pos];
+}
+
+Ending *game_get_reached_ending(Game *game) {
+  int i;
+  Id space = NO_ID, object = NO_ID;
+
+  if (!game || !game->player) {
+    return NULL;
+  }
+
+  for (i = 0; i < MAX_ENDINGS && game->endings[i] != NULL; i++) {
+    space = ending_get_space(game->endings[i]);
+    object = ending_get_object(game->endings[i]);
+
+    /* An ending without any condition would finish the game straight away */
+    if (space == NO_ID && object == NO_ID) {
+      continue;
+    }
+
+    if (space != NO_ID && game_get_player_location(game) != space) {
+      continue;
+    }
+
+    if (object != NO_ID && player_has_object(game->player, object) == FALSE) {
+      continue;
+    }
+
+    return game->endings[i];
+  }
+
+  return NULL;
 }
 
 Space *game_get_space(Game *game, Id id) {
@@ -549,6 +622,23 @@ const char *game_get_description(Game *game) {
   return game->description;
 }
 
+STATUS game_set_title(Game *game, const char *title) {
+  if (!game || !title)
+    return ERROR;
+
+  strncpy(game->title, title, WORD_SIZE);
+  game->title[WORD_SIZE] = '\0';
+
+  return OK;
+}
+
+const char *game_get_title(Game *game) {
+  if (!game)
+    return NULL;
+
+  return game->title;
+}
+
 STATUS game_set_option(Game *game, char *option) {
   if (!game || !option) {
     return ERROR;
@@ -634,9 +724,7 @@ void game_print_data(Game *game) {
 }
 
 BOOL game_is_over(Game *game) {
-  Id id_end = 99;
-
-  if (player_has_object(game->player, id_end)) {
+  if (game_get_reached_ending(game) != NULL) {
     return TRUE;
   }
 
@@ -669,27 +757,27 @@ void game_callback_move(Game *game) {
 
   scanf("%s", game->option);
 
-  if (strcmp(game->option, "norte") == 0 || strcmp(game->option, "n") == 0) {
+  if (language_word_matches(WORD_NORTH, game->option) == TRUE) {
     link = game_get_link(game, space_get_north_link(game_get_space(game, current_space)));
   }
 
-  else if (strcmp(game->option, "sur") == 0 || strcmp(game->option, "s") == 0) {
+  else if (language_word_matches(WORD_SOUTH, game->option) == TRUE) {
     link = game_get_link(game, space_get_south_link(game_get_space(game, current_space)));
   }
 
-  else if (strcmp(game->option, "oeste") == 0 || strcmp(game->option, "o") == 0) {
+  else if (language_word_matches(WORD_WEST, game->option) == TRUE) {
     link = game_get_link(game, space_get_west_link(game_get_space(game, current_space)));
   }
 
-  else if (strcmp(game->option, "este") == 0 || strcmp(game->option, "e") == 0) {
+  else if (language_word_matches(WORD_EAST, game->option) == TRUE) {
     link = game_get_link(game, space_get_east_link(game_get_space(game, current_space)));
   }
 
-  else if (strcmp(game->option, "arriba") == 0 || strcmp(game->option, "ar") == 0) {
+  else if (language_word_matches(WORD_UP, game->option) == TRUE) {
     link = game_get_link(game, space_get_up_link(game_get_space(game, current_space)));
   }
 
-  else if (strcmp(game->option, "abajo") == 0 || strcmp(game->option, "ab") == 0) {
+  else if (language_word_matches(WORD_DOWN, game->option) == TRUE) {
     link = game_get_link(game, space_get_down_link(game_get_space(game, current_space)));
   }
 
@@ -862,13 +950,13 @@ void game_callback_inspect(Game *game) {
   }
   current_space = game_get_space(game, space_id);
 
-  if (strcmp(game->option, "espacio") == 0 || strcmp(game->option, "e") == 0) {
+  if (language_word_matches(WORD_SPACE, game->option) == TRUE) {
     light1 = space_get_light_act(current_space);
     if (light1 == TRUE)
       strcpy(game->description, (char *)space_get_full_description(current_space));
 
     else
-      strcpy(game->description, "No puedes ver nada");
+      strcpy(game->description, language_text(TXT_CANNOT_SEE));
 
     game->last_cmd_st = OK;
     return;
@@ -885,13 +973,10 @@ void game_callback_inspect(Game *game) {
       game->last_cmd_st = ERROR;
       return;
     }
-    if (object_get_id(selected_object) == 22) {
-    }
-
     light2 = object_can_illuminate(selected_object);
     strcpy(game->description, (char *)object_get_description(selected_object));
     if (light2 == TRUE)
-      strcat(game->description, " (Es iluminable)");
+      strcat(game->description, language_text(TXT_CAN_BE_LIT));
 
     game->last_cmd_st = OK;
     object_set_discovery(selected_object, TRUE);
@@ -923,7 +1008,7 @@ void game_callback_open(Game *game) {
 
   strcpy(game->option, link_name);
 
-  if (strcmp(conector, "with") != 0 && strcmp(conector, "con") != 0) {
+  if (language_word_matches(WORD_WITH, conector) == FALSE) {
     game->last_cmd_st = ERROR;
     return;
   }

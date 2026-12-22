@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "language.h"
 #include "object.h"
 #include "set.h"
 #include "types.h"
@@ -373,7 +374,7 @@ const char *space_get_description(Space *space) {
     return NULL;
 
   if (space_get_light_act(space) == FALSE)
-    return "Un lugar oscuro";
+    return language_text(TXT_DARK_SPACE);
 
   return space->description;
 }

@@ -18,10 +18,15 @@
 
 #include "command.h"
 #include "dialogue.h"
+#include "language.h"
 #include "screen.h"
 
 /** Defines the constant variables */
 #define MAX_CHAR 64
+/** Title shown when the data file does not have a "#t:" line */
+#define DEFAULT_TITLE "TEXTVENTURA"
+/** Width of the banner area */
+#define BANNER_WIDTH 60
 /** Defines the constant variables */
 #define WIDE 28
 
@@ -114,7 +119,7 @@ Graphic_engine *graphic_engine_create() {
 
   ge->map = screen_area_init(1, 2, 60, 21);
   ge->descript = screen_area_init(65, 2, 89, 21);
-  ge->banner = screen_area_init(1, 0, 60, 1);
+  ge->banner = screen_area_init(1, 0, BANNER_WIDTH, 1);
   ge->help = screen_area_init(1, 24, 153, 5);
   ge->feedback = screen_area_init(1, 30, 153, 3);
 
@@ -142,8 +147,9 @@ void graphic_engine_paint_game(Graphic_engine *ge, Game *game) {
   char *objs = NULL;
   char description[WORD_SIZE + 1] = "";
   char str[300];
+  const char *title = NULL;
+  int padding = 0;
   T_Command last_cmd = UNKNOWN;
-  extern char *cmd_to_str[N_CMD][N_CMDT];
   Player *player = NULL;
   Link *link = NULL;
 
@@ -211,7 +217,7 @@ void graphic_engine_paint_game(Graphic_engine *ge, Game *game) {
   screen_area_clear(ge->descript);
 
   screen_area_clear(ge->descript);
-  sprintf(str, "  [Localizacion de los objetos] ");
+  sprintf(str, "  %s ", language_text(TXT_OBJECTS_LOCATION));
   screen_area_puts(ge->descript, str);
   objs = graphic_engine_print_objects_location(game);
   screen_area_puts(ge->descript, objs);
@@ -223,7 +229,8 @@ void graphic_engine_paint_game(Graphic_engine *ge, Game *game) {
   player = game_get_player(game);
   /* Gets the objects the player is carrying as a string*/
   graphic_engine_set_string_player_obj(game, player_objs, player);
-  sprintf(str, "  [Objetos del jugador. Capacidad de inventario: %d]", player_get_max_objects(player));
+  strcpy(str, "  ");
+  sprintf(str + 2, language_text(TXT_PLAYER_OBJECTS), player_get_max_objects(player));
   screen_area_puts(ge->descript, str);
 
   sprintf(str, "  %s", player_objs);
@@ -232,7 +239,7 @@ void graphic_engine_paint_game(Graphic_engine *ge, Game *game) {
   sprintf(str, " ");
   screen_area_puts(ge->descript, str);
 
-  sprintf(str, "  [Descripcion] ");
+  sprintf(str, "  %s ", language_text(TXT_DESCRIPTION));
   screen_area_puts(ge->descript, str);
   strcpy(description, "  ");
   strcat(description, (char *)game_get_description(game));
@@ -241,31 +248,41 @@ void graphic_engine_paint_game(Graphic_engine *ge, Game *game) {
   sprintf(str, " ");
   screen_area_puts(ge->descript, str);
 
-  sprintf(str, "  [Descripcion del espacio] ");
+  sprintf(str, "  %s ", language_text(TXT_SPACE_DESCRIPTION));
   screen_area_puts(ge->descript, str);
   strcpy(description, "  ");
   strcat(description, (char *)space_get_description(space_act));
   screen_area_puts(ge->descript, description);
 
   /* Paint in the banner area */
-  screen_area_puts(ge->banner, "         -LA MANSION DEL DUQUE DE HERTHAL-       ");
+  title = game_get_title(game);
+  if (title == NULL || title[0] == '\0') {
+    title = DEFAULT_TITLE;
+  }
+  /* Centre "-title-" in the banner, cutting titles that do not fit */
+  padding = (BANNER_WIDTH - (int)strlen(title) - 2) / 2;
+  if (padding < 0) {
+    padding = 0;
+  }
+  sprintf(str, "%*s-%.*s-", padding, "", BANNER_WIDTH - 2, title);
+  screen_area_puts(ge->banner, str);
 
   /* Paint in the help area */
   screen_area_clear(ge->help);
-  sprintf(str, " COMANDOS:");
+  sprintf(str, " %s", language_text(TXT_HELP_TITLE));
   screen_area_puts(ge->help, str);
-  sprintf(str, " [mover/m + <norte/n, este/e..., arriba/ar, abajo/ab>]    [coger/c + <objeto>]    [soltar/s + <objeto>]    [inspeccionar/i + <objeto>/espacio/e]");
+  sprintf(str, " %s", language_text(TXT_HELP_LINE_1));
   screen_area_puts(ge->help, str);
-  sprintf(str, " [encender/e + <objeto>]    [apagar/a + <objeto>]    [abrir/abr + <enlace> + con + <objeto>]");
+  sprintf(str, " %s", language_text(TXT_HELP_LINE_2));
   screen_area_puts(ge->help, str);
-  sprintf(str, " [guardar/gr + <archivo>]    [cargar/cr + <archivo>]    [salir/sl]");
+  sprintf(str, " %s", language_text(TXT_HELP_LINE_3));
   screen_area_puts(ge->help, str);
 
   /* Paint in the feedback area */
 
   last_cmd = game_get_last_command(game);
 
-  sprintf(str, " %s (%s): %s", cmd_to_str[last_cmd - NO_CMD][CMDL], cmd_to_str[last_cmd - NO_CMD][CMDS], game_get_dialogue_message(game));
+  sprintf(str, " %s (%s): %s", command_get_name(last_cmd, CMDL), command_get_name(last_cmd, CMDS), game_get_dialogue_message(game));
 
   /*sprintf(str, " %s", game_get_dialogue_message(game));*/
   screen_area_puts(ge->feedback, str);
