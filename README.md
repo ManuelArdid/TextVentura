@@ -3,12 +3,16 @@ Created first as a single game, I continued working on TextVentura to transform 
 
 In TextVentura, you can create rooms and objects with rich descriptions, as well as doors that block the way until the appropriate object is used. The engine supports intricate object-collecting based puzzles and immersive storytelling, providing a robust foundation for your interactive fiction projects.
 
+Each game also chooses its own title, its language (English or Spanish, and new ones can be added easily) and as many alternative endings as you want, all from the same .dat file.
+
 Being open-source and featuring simple, well-documented code, TextVentura is highly adaptable to the needs of your project. Whether you're a novice developer or an experienced programmer, you can easily modify and extend the engine to suit your creative vision.
 
 In the following repository https://github.com/ManuelArdid/TextVentura-Herthal/, you can find an example of a simple game created with TextVentura (written in Spanish). Simply replace the .dat file to try it out and see the possibilities for yourself.
 
 # How to make a game
 To create a game with TextVentura, you only need to modify the data.dat file. By modifying this file, you can add rooms, objects, and links between rooms.
+
+Each line of the file starts with a prefix that says what it defines: #lang: (language), #t: (title), #s: (rooms), #l: (links), #o: (objects), #p: (player) or #e: (endings). Fields are separated by |, so texts cannot contain that character, and each line can be up to 999 characters long. Lines that do not start with one of these prefixes are ignored, so you can use them to leave notes.
 
 ## Language
 Choose the language of the commands and of every text of the engine with this line, usually at the top of the file:
@@ -31,7 +35,7 @@ Title example:
 #t:LA MANSION DEL DUQUE DE HERTHAL
 
 ## Commands
-These are the commands in each language:
+These are the commands the player can use in each language:
 
 | English | Spanish |
 |---|---|
@@ -80,7 +84,7 @@ Link example:
 
 ## Objects
 Objects are located in rooms. To create an object, follow this format:
-#[object id]|[object name]|[id room location]|[description]|[movable]|[object id dependency]|[id room key]|[illuminate]|[turned on]|[discovery]
+#o:[object id]|[object name]|[id room location]|[description]|[movable]|[object id dependency]|[id room key]|[illuminate]|[turned on]|[discovery]
 - **object id**: unique id of the object
 - **object name**: name of the object
 - **id room location**: id of the room where the object is located
@@ -96,7 +100,7 @@ Object example:
 #o:2|axe|6|A sharp axe capable of cutting wood.|1|-1|2|0|0 this axe can be picked up and is used to open a link, which could be, for example, a door with planks
 
 ## Player
-Last but not least, the player. To create the pleayer use this format:
+Last but not least, the player. To create the player use this format:
 #p:1|[player name]|[initial position]|[max object]| 
 - **player name**: name of the player
 - **initial position**: room id of the initial room 
@@ -114,19 +118,46 @@ The game ends when the player reaches one of its endings. You can add as many al
 - **question** (optional): final yes/no question. The answer keys of the language are added after it (Y/N in English, S/N in Spanish)
 - **yes text** and **no text**: text shown after each answer
 
-Write \n inside a text to start a new line. Texts cannot contain the | character, and each line of the file can be up to 999 characters long. If several endings are met at the same time, the first one in the file wins. If the file has no endings, the game only finishes with the exit command.
+Write \n inside a text to start a new line. If several endings are met at the same time, the first one in the file wins. If the file has no endings, the game only finishes with the exit command.
 
 Ending examples:
 #e:1|5|-1|You step into the garden and breathe the fresh air.\nYou are free.|
 #e:2|-1|99|The chest throbs in your hands.|Do you open it?|A cloud of black smoke swallows you.|You drop the chest and run away.|
 
-The first ending is reached when the player gets to room 5. The second one when the player picks up object 99, and it asks a final question. Do not add comments after an ending line: anything after its last | would be read as the next field.
+The first ending is reached when the player gets to room 5. The second one when the player picks up object 99, and it asks a final question. Do not add notes after an ending line: anything after its last | would be read as the next field.
+
+## Complete example
+A tiny game with two rooms: the door to the garden is closed until the player opens it with the key, and reaching the garden ends the game.
+```
+#lang:ENG
+#t:THE SKULL ROOM
+
+#s:1|Skull room|-1|-1|1|-1|-1|-1|1|1|A small, silent room.|You inspect the room and come across TextVentura, an engine for creating your own text adventures in C.| .---. |( O O )| \vvv/ |
+#s:2|Garden|1|-1|-1|-1|-1|-1|1|1|The garden.|Fresh air at last.|       |       |       |
+
+#l:1|door|1|2|1|
+
+#o:1|key|1|An old iron key.|1|-1|1|0|0
+
+#p:1|Adventurer|1|2|
+
+#e:1|2|-1|You step into the garden.\nYou are free.|
+```
+To finish it, type: take key, open door with key, move south.
 
 # How to start your game
 Start your game with either "make" or "./game data.dat -l fchlog"
 
+"make" builds the game and runs it through valgrind, so valgrind has to be installed. To only build it, use "make game", and then play with "./game data.dat" (add "-l fchlog" to write a log of every command). TextVentura is meant for Linux terminals; on Windows you can use WSL.
+
 # Base game
 There is a little base game included, written in spanish, called "La Mansión del Duque de Herthal". Its data.dat starts with #lang:ESP and its #t: title, and its ending, with the final question about the Duke's chest, is the #e: line at the end of the file.
+
+# Updating games made with older versions
+Older versions of the engine were always in Spanish and had the ending of the base game written in the code. To use a game made with them:
+- Add #lang:ESP if the game is in Spanish (without it, the game will be in English).
+- Add a #t: line with its title.
+- Add its endings with #e: lines. Without them, the game only finishes with the exit command.
 
 # Adding a new language
 Every language lives in its own file, so adding one does not change the rest of the engine:
